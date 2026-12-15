@@ -1784,7 +1784,7 @@ public static class FutureUIThemeEngine
                 scrollImg.color = new Color(0.07f, 0.10f, 0.16f, 0.70f);
             }
 
-            // Ajustar espaciado interno del Content y ocultar barras legacy de ScrollRect (táctil directo en móvil)
+            // Ajustar espaciado interno del Content y garantizar que Viewport cubra el 100% del ScrollView
             ScrollRect sr = scrollGo.GetComponent<ScrollRect>();
             if (sr != null)
             {
@@ -1805,15 +1805,54 @@ public static class FutureUIThemeEngine
                 sb.gameObject.SetActive(false);
             }
 
+            Transform viewportT = scrollGo.transform.Find("Viewport");
+            if (viewportT != null)
+            {
+                RectTransform vpRt = viewportT.GetComponent<RectTransform>();
+                vpRt.anchorMin = Vector2.zero;
+                vpRt.anchorMax = Vector2.one;
+                vpRt.pivot = new Vector2(0f, 1f);
+                vpRt.offsetMin = Vector2.zero;
+                vpRt.offsetMax = Vector2.zero;
+                vpRt.sizeDelta = Vector2.zero;
+
+                // Usar RectMask2D en lugar de Stencil Mask para evitar recortes invisibles y ganar rendimiento móvil
+                Mask oldMask = viewportT.GetComponent<Mask>();
+                if (oldMask != null) Object.DestroyImmediate(oldMask);
+                Image vpImg = viewportT.GetComponent<Image>();
+                if (vpImg != null)
+                {
+                    vpImg.sprite = null;
+                    vpImg.color = new Color(0f, 0f, 0f, 0.01f); // Transparente pero recibe drag táctil para el ScrollRect
+                }
+                if (viewportT.GetComponent<RectMask2D>() == null)
+                    viewportT.gameObject.AddComponent<RectMask2D>();
+            }
+
             Transform contentT = scrollGo.transform.Find("Viewport/Content");
             if (contentT != null)
             {
+                RectTransform cRt = contentT.GetComponent<RectTransform>();
+                cRt.anchorMin = new Vector2(0f, 1f);
+                cRt.anchorMax = new Vector2(1f, 1f);
+                cRt.pivot = new Vector2(0.5f, 1f);
+                cRt.anchoredPosition = Vector2.zero;
+                cRt.sizeDelta = new Vector2(0f, cRt.sizeDelta.y);
+
                 var vlg = contentT.GetComponent<VerticalLayoutGroup>();
                 if (vlg != null)
                 {
-                    vlg.spacing = 25f;
-                    vlg.padding = new RectOffset(20, 20, 25, 25);
+                    vlg.spacing = 24f;
+                    vlg.padding = new RectOffset(24, 24, 24, 24);
+                    vlg.childControlWidth = true;
+                    vlg.childControlHeight = true;
+                    vlg.childForceExpandWidth = true;
+                    vlg.childForceExpandHeight = false;
                 }
+
+                var csf = contentT.GetComponent<ContentSizeFitter>();
+                if (csf == null) csf = contentT.gameObject.AddComponent<ContentSizeFitter>();
+                csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             }
         }
 
@@ -1924,14 +1963,20 @@ public static class FutureUIThemeEngine
             if (inputGlass != null)
             {
                 Image img = inputNombre.GetComponent<Image>();
-                if (img != null) { img.sprite = inputGlass; img.type = Image.Type.Sliced; }
+                if (img != null) { img.sprite = inputGlass; img.type = Image.Type.Sliced; img.color = Color.white; }
             }
 
             TMP_InputField inField = inputNombre.GetComponent<TMP_InputField>();
             if (inField != null)
             {
+                inField.customCaretColor = true;
+                inField.caretColor = ColorCyanNeon;
+                inField.caretWidth = 3;
+                inField.selectionColor = new Color(0f, 0.95f, 1f, 0.25f);
+
                 if (inField.textComponent != null)
                 {
+                    inField.textComponent.color = Color.white;
                     inField.textComponent.fontSize = 30;
                     inField.textComponent.alignment = TextAlignmentOptions.MidlineLeft;
                 }
@@ -1941,6 +1986,7 @@ public static class FutureUIThemeEngine
                     if (phTmp != null)
                     {
                         phTmp.text = "Nombre del tablero (ej. Sprint 2027)...";
+                        phTmp.color = new Color(0.85f, 0.91f, 0.98f, 0.72f); // Blanco suave legible sobre fondo oscuro
                         phTmp.fontSize = 28;
                         phTmp.alignment = TextAlignmentOptions.MidlineLeft;
                     }
@@ -1956,7 +2002,7 @@ public static class FutureUIThemeEngine
             bRt.sizeDelta = new Vector2(390f, 105f);
 
             Image img = btnConfirmar.GetComponent<Image>();
-            if (img != null) { img.sprite = btnPrimary; img.type = Image.Type.Sliced; }
+            if (img != null) { img.sprite = btnPrimary; img.type = Image.Type.Sliced; img.color = Color.white; }
             TextMeshProUGUI tmp = btnConfirmar.GetComponentInChildren<TextMeshProUGUI>();
             if (tmp != null)
             {
@@ -1974,7 +2020,7 @@ public static class FutureUIThemeEngine
             bRt.sizeDelta = new Vector2(390f, 105f);
 
             Image img = btnCancelar.GetComponent<Image>();
-            if (img != null) { img.sprite = btnSecondary; img.type = Image.Type.Sliced; }
+            if (img != null) { img.sprite = btnSecondary; img.type = Image.Type.Sliced; img.color = Color.white; }
             TextMeshProUGUI tmp = btnCancelar.GetComponentInChildren<TextMeshProUGUI>();
             if (tmp != null)
             {
@@ -2049,7 +2095,7 @@ public static class FutureUIThemeEngine
                 bRt.sizeDelta = new Vector2(840f, 115f);
 
                 Image img = btnAbrir.GetComponent<Image>();
-                if (img != null) { img.sprite = btnPrimary; img.type = Image.Type.Sliced; }
+                if (img != null) { img.sprite = btnPrimary; img.type = Image.Type.Sliced; img.color = Color.white; }
                 TextMeshProUGUI tmp = btnAbrir.GetComponentInChildren<TextMeshProUGUI>();
                 if (tmp != null)
                 {
@@ -2067,7 +2113,7 @@ public static class FutureUIThemeEngine
                 bRt.sizeDelta = new Vector2(840f, 105f);
 
                 Image img = btnEditar.GetComponent<Image>();
-                if (img != null) { img.sprite = btnSecondary; img.type = Image.Type.Sliced; }
+                if (img != null) { img.sprite = btnSecondary; img.type = Image.Type.Sliced; img.color = Color.white; }
                 TextMeshProUGUI tmp = btnEditar.GetComponentInChildren<TextMeshProUGUI>();
                 if (tmp != null)
                 {
@@ -2085,7 +2131,7 @@ public static class FutureUIThemeEngine
                 bRt.sizeDelta = new Vector2(840f, 105f);
 
                 Image img = btnEliminar.GetComponent<Image>();
-                if (img != null) { img.sprite = btnDanger; img.type = Image.Type.Sliced; }
+                if (img != null) { img.sprite = btnDanger; img.type = Image.Type.Sliced; img.color = Color.white; }
                 TextMeshProUGUI tmp = btnEliminar.GetComponentInChildren<TextMeshProUGUI>();
                 if (tmp != null)
                 {
@@ -2103,7 +2149,7 @@ public static class FutureUIThemeEngine
                 bRt.sizeDelta = new Vector2(840f, 90f);
 
                 Image img = btnCerrar.GetComponent<Image>();
-                if (img != null) { img.sprite = btnSecondary; img.type = Image.Type.Sliced; }
+                if (img != null) { img.sprite = btnSecondary; img.type = Image.Type.Sliced; img.color = Color.white; }
                 TextMeshProUGUI tmp = btnCerrar.GetComponentInChildren<TextMeshProUGUI>();
                 if (tmp != null)
                 {
@@ -2148,7 +2194,7 @@ public static class FutureUIThemeEngine
             cRt.sizeDelta = new Vector2(960f, 640f);
 
             Image cajaImg = caja.GetComponent<Image>();
-            if (cajaImg != null && frameGlass != null) { cajaImg.sprite = frameGlass; cajaImg.type = Image.Type.Sliced; }
+            if (cajaImg != null && frameGlass != null) { cajaImg.sprite = frameGlass; cajaImg.type = Image.Type.Sliced; cajaImg.color = Color.white; }
 
             foreach (var tmp in caja.GetComponentsInChildren<TextMeshProUGUI>())
             {
@@ -2177,16 +2223,33 @@ public static class FutureUIThemeEngine
                 if (inputGlass != null)
                 {
                     Image img = input.GetComponent<Image>();
-                    if (img != null) { img.sprite = inputGlass; img.type = Image.Type.Sliced; }
+                    if (img != null) { img.sprite = inputGlass; img.type = Image.Type.Sliced; img.color = Color.white; }
                 }
 
                 TMP_InputField inField = input.GetComponent<TMP_InputField>();
                 if (inField != null)
                 {
+                    inField.customCaretColor = true;
+                    inField.caretColor = ColorCyanNeon;
+                    inField.caretWidth = 3;
+                    inField.selectionColor = new Color(0f, 0.95f, 1f, 0.25f);
+
                     if (inField.textComponent != null)
                     {
+                        inField.textComponent.color = Color.white;
                         inField.textComponent.fontSize = 30;
                         inField.textComponent.alignment = TextAlignmentOptions.MidlineLeft;
+                    }
+                    if (inField.placeholder != null)
+                    {
+                        var phTmp = inField.placeholder.GetComponent<TextMeshProUGUI>();
+                        if (phTmp != null)
+                        {
+                            phTmp.text = "Escribe el nuevo nombre del tablero...";
+                            phTmp.color = new Color(0.85f, 0.91f, 0.98f, 0.72f); // Blanco suave legible
+                            phTmp.fontSize = 28;
+                            phTmp.alignment = TextAlignmentOptions.MidlineLeft;
+                        }
                     }
                 }
             }
@@ -2199,7 +2262,7 @@ public static class FutureUIThemeEngine
                 bRt.sizeDelta = new Vector2(390f, 105f);
 
                 Image img = btnConfirmar.GetComponent<Image>();
-                if (img != null) { img.sprite = btnPrimary; img.type = Image.Type.Sliced; }
+                if (img != null) { img.sprite = btnPrimary; img.type = Image.Type.Sliced; img.color = Color.white; }
                 TextMeshProUGUI tmp = btnConfirmar.GetComponentInChildren<TextMeshProUGUI>();
                 if (tmp != null)
                 {
@@ -2217,7 +2280,7 @@ public static class FutureUIThemeEngine
                 bRt.sizeDelta = new Vector2(390f, 105f);
 
                 Image img = btnCancelar.GetComponent<Image>();
-                if (img != null) { img.sprite = btnSecondary; img.type = Image.Type.Sliced; }
+                if (img != null) { img.sprite = btnSecondary; img.type = Image.Type.Sliced; img.color = Color.white; }
                 TextMeshProUGUI tmp = btnCancelar.GetComponentInChildren<TextMeshProUGUI>();
                 if (tmp != null)
                 {
@@ -2262,7 +2325,7 @@ public static class FutureUIThemeEngine
             cRt.sizeDelta = new Vector2(960f, 640f);
 
             Image cajaImg = caja.GetComponent<Image>();
-            if (cajaImg != null && frameGlass != null) { cajaImg.sprite = frameGlass; cajaImg.type = Image.Type.Sliced; }
+            if (cajaImg != null && frameGlass != null) { cajaImg.sprite = frameGlass; cajaImg.type = Image.Type.Sliced; cajaImg.color = Color.white; }
 
             foreach (var tmp in caja.GetComponentsInChildren<TextMeshProUGUI>())
             {
@@ -2301,7 +2364,7 @@ public static class FutureUIThemeEngine
                 bRt.sizeDelta = new Vector2(390f, 105f);
 
                 Image img = btnSi.GetComponent<Image>();
-                if (img != null) { img.sprite = btnDanger; img.type = Image.Type.Sliced; }
+                if (img != null) { img.sprite = btnDanger; img.type = Image.Type.Sliced; img.color = Color.white; }
                 TextMeshProUGUI tmp = btnSi.GetComponentInChildren<TextMeshProUGUI>();
                 if (tmp != null) { tmp.text = "<b>SÍ, ELIMINAR</b>"; tmp.color = ColorTextWhite; tmp.fontSize = 28; }
             }
@@ -2314,7 +2377,7 @@ public static class FutureUIThemeEngine
                 bRt.sizeDelta = new Vector2(390f, 105f);
 
                 Image img = btnNo.GetComponent<Image>();
-                if (img != null) { img.sprite = btnSecondary; img.type = Image.Type.Sliced; }
+                if (img != null) { img.sprite = btnSecondary; img.type = Image.Type.Sliced; img.color = Color.white; }
                 TextMeshProUGUI tmp = btnNo.GetComponentInChildren<TextMeshProUGUI>();
                 if (tmp != null) { tmp.text = "CANCELAR"; tmp.color = ColorTextWhite; tmp.fontSize = 26; }
             }
@@ -2760,12 +2823,16 @@ public static class FutureUIThemeEngine
             {
                 inField.lineType = TMP_InputField.LineType.MultiLineNewline;
                 inField.characterLimit = 200;
+                inField.customCaretColor = true;
+                inField.caretColor = ColorCyanNeon;
+                inField.caretWidth = 3;
+                inField.selectionColor = new Color(0f, 0.95f, 1f, 0.25f);
 
                 if (inField.textComponent != null)
                 {
                     inField.textComponent.fontSize = 30;
                     inField.textComponent.alignment = TextAlignmentOptions.TopLeft;
-                    inField.textComponent.color = ColorTextWhite;
+                    inField.textComponent.color = Color.white;
                 }
 
                 if (inField.placeholder != null)
@@ -2776,7 +2843,7 @@ public static class FutureUIThemeEngine
                         phTmp.text = "Escribe aquí la tarea o recordatorio para tu tablero AR...";
                         phTmp.fontSize = 28;
                         phTmp.alignment = TextAlignmentOptions.TopLeft;
-                        phTmp.color = ColorTextMuted;
+                        phTmp.color = new Color(0.85f, 0.91f, 0.98f, 0.72f);
                     }
                 }
             }
@@ -2881,6 +2948,12 @@ public static class FutureUIThemeEngine
                 rt.sizeDelta = new Vector2(rt.sizeDelta.x, 140f);
                 EditorUtility.SetDirty(rt);
             }
+
+            LayoutElement le = prefab.GetComponent<LayoutElement>();
+            if (le == null) le = prefab.AddComponent<LayoutElement>();
+            le.minHeight = 140f;
+            le.preferredHeight = 140f;
+            le.flexibleWidth = 1f;
 
             Image img = prefab.GetComponent<Image>();
             if (img != null && frameGlassDark != null)
@@ -2988,6 +3061,16 @@ public static class FutureUIThemeEngine
                     tmp.text = "<b><color=#10D08C>// COMPLETADO</color></b>";
                     tmp.fontSize = 28;
                 }
+            }
+
+            // 4. Asegurar controlador anti-desbordamiento y máscara RectMask2D en las 3 columnas del tablero AR
+            foreach (var cTr in new Transform[] { colPend, colProc, colTerm })
+            {
+                if (cTr == null) continue;
+                if (cTr.GetComponent<RectMask2D>() == null)
+                    cTr.gameObject.AddComponent<RectMask2D>();
+                if (cTr.GetComponent<KanbanColumnLayoutController>() == null)
+                    cTr.gameObject.AddComponent<KanbanColumnLayoutController>();
             }
 
             PrefabUtility.SaveAsPrefabAsset(prefab, pathBoard);

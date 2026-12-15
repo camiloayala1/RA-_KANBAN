@@ -36,8 +36,21 @@ public class KanbanBoardManager : MonoBehaviour
             else if (t.name == "Columna_Terminado") colTerminado = t;
         }
 
+        AsegurarControladorColumna(colPendiente);
+        AsegurarControladorColumna(colEnProceso);
+        AsegurarControladorColumna(colTerminado);
+
         // Si entramos con un tablero seleccionado desde el menú, cargar sus notas existentes
         CargarNotasDesdeFirebase();
+    }
+
+    private void AsegurarControladorColumna(Transform col)
+    {
+        if (col == null) return;
+        if (col.GetComponent<KanbanColumnLayoutController>() == null)
+        {
+            col.gameObject.AddComponent<KanbanColumnLayoutController>();
+        }
     }
 
     private void CargarNotasDesdeFirebase()
@@ -101,8 +114,10 @@ public class KanbanBoardManager : MonoBehaviour
         string nuevoId = "nota_" + DateTime.UtcNow.Ticks;
         string colNombre = "Columna_Pendiente";
 
-        // 1. Crear visualmente la nota en la columna Pendiente
+        // 1. Crear visualmente la nota en la columna Pendiente y mostrar la página donde quedó
         InstanciarNotaVisual(nuevoId, texto, colPendiente);
+        var colCtrl = colPendiente.GetComponent<KanbanColumnLayoutController>();
+        if (colCtrl != null) colCtrl.GoToLastPage();
 
         // 2. Guardar en la estructura de datos y sincronizar con Firebase
         if (FirebaseManager.TableroActivo != null)

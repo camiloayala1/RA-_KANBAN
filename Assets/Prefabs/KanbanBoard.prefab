@@ -13,6 +13,8 @@ GameObject:
   - component: {fileID: 2416407487183854552}
   - component: {fileID: 8227487123901199563}
   - component: {fileID: 2485708171314529408}
+  - component: {fileID: 7233307686450068591}
+  - component: {fileID: 6414278758488922848}
   m_Layer: 0
   m_Name: Columna_Terminado
   m_TagString: Untagged
@@ -125,6 +127,36 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 307, y: 560, z: 10}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &7233307686450068591
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1747299410307483150}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3312d7739989d2b4e91e6319e9a96d76, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RectMask2D
+  m_Padding: {x: 0, y: 0, z: 0, w: 0}
+  m_Softness: {x: 0, y: 0}
+--- !u!114 &6414278758488922848
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1747299410307483150}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea0d340f276a90346b9c890f700b3a13, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::KanbanColumnLayoutController
+  availableHeight: 455
+  maxCardHeight: 120
+  minCompactCardHeight: 76
+  maxCardsPerPage: 5
 --- !u!1 &4784527042024602325
 GameObject:
   m_ObjectHideFlags: 0
@@ -467,6 +499,8 @@ GameObject:
   - component: {fileID: 5908723691844208655}
   - component: {fileID: 8762577718386162222}
   - component: {fileID: 4732123193761563025}
+  - component: {fileID: 2227992812549563977}
+  - component: {fileID: 1118856416590976693}
   m_Layer: 0
   m_Name: Columna_EnProceso
   m_TagString: Untagged
@@ -579,6 +613,36 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 307, y: 560, z: 10}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &2227992812549563977
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5884399624301082776}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3312d7739989d2b4e91e6319e9a96d76, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RectMask2D
+  m_Padding: {x: 0, y: 0, z: 0, w: 0}
+  m_Softness: {x: 0, y: 0}
+--- !u!114 &1118856416590976693
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5884399624301082776}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea0d340f276a90346b9c890f700b3a13, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::KanbanColumnLayoutController
+  availableHeight: 455
+  maxCardHeight: 120
+  minCompactCardHeight: 76
+  maxCardsPerPage: 5
 --- !u!1 &7419709492376217244
 GameObject:
   m_ObjectHideFlags: 0
@@ -657,6 +721,8 @@ GameObject:
   - component: {fileID: 240345876908177038}
   - component: {fileID: 6214513281593900899}
   - component: {fileID: 1555810673344500834}
+  - component: {fileID: 5892797085620318974}
+  - component: {fileID: 203484739860649018}
   m_Layer: 0
   m_Name: Columna_Pendiente
   m_TagString: Untagged
@@ -769,6 +835,36 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 307, y: 560, z: 10}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &5892797085620318974
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7708690748725896960}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3312d7739989d2b4e91e6319e9a96d76, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RectMask2D
+  m_Padding: {x: 0, y: 0, z: 0, w: 0}
+  m_Softness: {x: 0, y: 0}
+--- !u!114 &203484739860649018
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7708690748725896960}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea0d340f276a90346b9c890f700b3a13, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::KanbanColumnLayoutController
+  availableHeight: 455
+  maxCardHeight: 120
+  minCompactCardHeight: 76
+  maxCardsPerPage: 5
 --- !u!1 &8033817344466921695
 GameObject:
   m_ObjectHideFlags: 0

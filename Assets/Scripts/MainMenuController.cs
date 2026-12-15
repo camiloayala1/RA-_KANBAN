@@ -434,7 +434,20 @@ public class MainMenuController : MonoBehaviour
 
         FirebaseManager.Instance.ObtenerTableros((json) =>
         {
-            if (string.IsNullOrEmpty(json) || json == "null" || json.Trim() == "{}")
+            if (json == "__AUTH_EXPIRED__")
+            {
+                if (textoEstado != null) textoEstado.text = "Sesión expirada. Redirigiendo...";
+                SceneManager.LoadScene("Login");
+                return;
+            }
+
+            if (json == null)
+            {
+                if (textoEstado != null) textoEstado.text = "Error de conexión al cargar tus tableros.";
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(json) || json == "null" || json.Trim() == "{}")
             {
                 if (textoEstado != null) textoEstado.text = "No hay tableros guardados. ¡Crea uno nuevo!";
                 return;
@@ -452,8 +465,14 @@ public class MainMenuController : MonoBehaviour
 
             foreach (var t in lista)
             {
-                GameObject nuevoBoton = Instantiate(itemTableroPrefab, contentLista);
+                GameObject nuevoBoton = Instantiate(itemTableroPrefab, contentLista, false);
                 nuevoBoton.transform.localScale = Vector3.one;
+
+                LayoutElement le = nuevoBoton.GetComponent<LayoutElement>();
+                if (le == null) le = nuevoBoton.AddComponent<LayoutElement>();
+                le.minHeight = 140f;
+                le.preferredHeight = 140f;
+                le.flexibleWidth = 1f;
 
                 TableroData datos = t;
 
@@ -466,7 +485,10 @@ public class MainMenuController : MonoBehaviour
                 {
                     TextMeshProUGUI tmp = nuevoBoton.GetComponentInChildren<TextMeshProUGUI>();
                     if (tmp != null)
+                    {
                         tmp.text = datos.nombre;
+                        tmp.color = Color.white;
+                    }
 
                     Button btn = nuevoBoton.GetComponent<Button>();
                     if (btn != null)
@@ -476,6 +498,10 @@ public class MainMenuController : MonoBehaviour
                     }
                 }
             }
+
+            RectTransform cRt = contentLista as RectTransform;
+            if (cRt != null)
+                LayoutRebuilder.ForceRebuildLayoutImmediate(cRt);
         });
     }
 

@@ -55,7 +55,7 @@ public class FirebaseManager : MonoBehaviour
         StartCoroutine(RutinaGuardar(tablero, callback));
     }
 
-    private IEnumerator RutinaGuardar(TableroData tablero, Action<bool> callback)
+    private IEnumerator RutinaGuardar(TableroData tablero, Action<bool> callback, bool yaReintento = false)
     {
         string url = $"{ObtenerRutaUsuario()}tableros/{tablero.id}.json{ObtenerParametroAuth()}";
         string jsonData = JsonUtility.ToJson(tablero);
@@ -68,6 +68,17 @@ public class FirebaseManager : MonoBehaviour
             if (req.result == UnityWebRequest.Result.Success)
             {
                 callback?.Invoke(true);
+            }
+            else if (!yaReintento && req.responseCode == 401 && FirebaseAuthREST.Instance != null)
+            {
+                bool renovado = false;
+                yield return FirebaseAuthREST.Instance.RefrescarToken(ok => renovado = ok);
+                if (renovado)
+                {
+                    yield return RutinaGuardar(tablero, callback, true);
+                    yield break;
+                }
+                callback?.Invoke(false);
             }
             else
             {
@@ -82,7 +93,7 @@ public class FirebaseManager : MonoBehaviour
         StartCoroutine(RutinaObtenerTableros(callback));
     }
 
-    private IEnumerator RutinaObtenerTableros(Action<string> callback)
+    private IEnumerator RutinaObtenerTableros(Action<string> callback, bool yaReintento = false)
     {
         string url = $"{ObtenerRutaUsuario()}tableros.json{ObtenerParametroAuth()}";
 
@@ -94,9 +105,24 @@ public class FirebaseManager : MonoBehaviour
             {
                 callback?.Invoke(req.downloadHandler.text);
             }
+            else if (!yaReintento && req.responseCode == 401 && FirebaseAuthREST.Instance != null)
+            {
+                bool renovado = false;
+                yield return FirebaseAuthREST.Instance.RefrescarToken(ok => renovado = ok);
+                if (renovado)
+                {
+                    yield return RutinaObtenerTableros(callback, true);
+                    yield break;
+                }
+
+                // Si no había refreshToken (sesión antigua caducada), redirigir a Login para renovar credenciales limpiamente
+                Debug.LogWarning("[FirebaseManager] Token expirado sin refreshToken. Cerrando sesión para reautenticar.");
+                FirebaseAuthREST.Instance.CerrarSesion();
+                callback?.Invoke("__AUTH_EXPIRED__");
+            }
             else
             {
-                Debug.LogError("Error al obtener tableros: " + req.error);
+                Debug.LogError($"Error al obtener tableros ({req.responseCode}): {req.error}");
                 callback?.Invoke(null);
             }
         }

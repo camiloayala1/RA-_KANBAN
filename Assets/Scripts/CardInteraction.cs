@@ -83,6 +83,14 @@ public class CardInteraction : MonoBehaviour
         {
             Transform hitTransform = hit.transform;
 
+            // Soporte de toque AR directo sobre los botones de paginación de columnas Kanban (◀ / ▶)
+            KanbanPagerButtonHit pagerBtn = hitTransform.GetComponent<KanbanPagerButtonHit>();
+            if (pagerBtn != null)
+            {
+                pagerBtn.Trigger();
+                return;
+            }
+
             if (hitTransform.CompareTag("PostIt") || hitTransform.name.Contains("PostIt"))
             {
                 selectedCard = hitTransform;
@@ -199,6 +207,18 @@ public class CardInteraction : MonoBehaviour
             Vector3 pos = rt.localPosition;
             pos.z = -5f;
             rt.localPosition = pos;
+        }
+
+        // Refrescar distribución anti-desbordamiento en columna origen y destino
+        if (originalParent != null)
+        {
+            var origCtrl = originalParent.GetComponent<KanbanColumnLayoutController>();
+            if (origCtrl != null) origCtrl.RefreshColumnLayout(false);
+        }
+        if (finalParent != null)
+        {
+            var destCtrl = finalParent.GetComponent<KanbanColumnLayoutController>();
+            if (destCtrl != null) destCtrl.RefreshColumnLayout(finalParent != originalParent);
         }
 
         // 3. Si cambió de columna, guardar el cambio en Firebase
