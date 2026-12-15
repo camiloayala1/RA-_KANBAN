@@ -107,6 +107,9 @@ public static class FutureUIThemeEngine
     public static void RemasterLoginScene()
     {
         GenerateProceduralSprites();
+        ExtractTransparentLogo();
+        CreateSplashBrandHero();
+        ConfigureAppIconsForAllPlatforms();
         AssetDatabase.Refresh();
         BuildFuturisticLoginScene();
         UpdateBuildSettings();
@@ -120,6 +123,9 @@ public static class FutureUIThemeEngine
     {
         Debug.Log("[FutureUI] Iniciando transformación visual 2027 FUTURE...");
         GenerateProceduralSprites();
+        ExtractTransparentLogo();
+        CreateSplashBrandHero();
+        ConfigureAppIconsForAllPlatforms();
         AssetDatabase.Refresh();
 
         BuildFuturisticLoginScene();
@@ -419,6 +425,14 @@ public static class FutureUIThemeEngine
 
     public static void ExtractTransparentLogo()
     {
+        string agencySrcPath = "Assets/Images/Brand/RA_Kanban_Emblem_Source.jpg";
+        if (File.Exists(agencySrcPath))
+        {
+            ExtractAgencyEmblemFromBlack(agencySrcPath);
+            GenerateAgencyAdaptiveIconLayers();
+            return;
+        }
+
         string srcPath = "Assets/Images/LOGOARKAN.png";
         if (!File.Exists(srcPath))
             srcPath = "Assets/Images/LOGOARKAN 1.png";
@@ -566,6 +580,305 @@ public static class FutureUIThemeEngine
         Debug.Log("[FutureUI] Logo transparente de marca extraído con éxito.");
     }
 
+    /// <summary>
+    /// Extrae con desentintado de negro puro (unmultiply black / screen luminance matting)
+    /// el emblema 3D espacial de agencia RA KANBAN conservando cristal traslúcido y halo de neón sin bordes oscuros.
+    /// </summary>
+    private static void ExtractAgencyEmblemFromBlack(string srcPath)
+    {
+        AssetDatabase.ImportAsset(srcPath, ImportAssetOptions.ForceUpdate);
+        var importer = AssetImporter.GetAtPath(srcPath) as TextureImporter;
+        bool prevReadable = importer != null && importer.isReadable;
+        if (importer != null)
+        {
+            importer.isReadable = true;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.maxTextureSize = 2048;
+            importer.SaveAndReimport();
+        }
+
+        Texture2D src = AssetDatabase.LoadAssetAtPath<Texture2D>(srcPath);
+        if (src == null) return;
+
+        int w = src.width;
+        int h = src.height;
+        Color[] pixels = src.GetPixels();
+
+        // Encontrar bounding box exacto del emblema sólido (evitando motas de ruido de compresión JPEG en los bordes)
+        int minX = w, maxX = 0, minY = h, maxY = 0;
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                Color c = pixels[y * w + x];
+                float maxCh = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+                if (maxCh > 0.12f)
+                {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        if (maxX <= minX || maxY <= minY)
+        {
+            minX = 0; maxX = w - 1; minY = 0; maxY = h - 1;
+        }
+
+        // Hacer recorte cuadrado 100% centrado con margen generoso para su halo de neón
+        int contentW = maxX - minX + 1;
+        int contentH = maxY - minY + 1;
+        int side = Mathf.Max(contentW, contentH) + 84;
+        int cx = (minX + maxX) / 2;
+        int cy = (minY + maxY) / 2;
+
+        int startX = cx - side / 2;
+        int startY = cy - side / 2;
+
+        Texture2D cleanTex = new Texture2D(side, side, TextureFormat.RGBA32, false);
+        for (int y = 0; y < side; y++)
+        {
+            int sy = startY + y;
+            for (int x = 0; x < side; x++)
+            {
+                int sx = startX + x;
+                if (sx < 0 || sx >= w || sy < 0 || sy >= h)
+                {
+                    cleanTex.SetPixel(x, y, Color.clear);
+                    continue;
+                }
+
+                Color c = pixels[sy * w + sx];
+                float maxCh = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+
+                // Umbral limpio de negro puro (#000000 + ruido JPEG <= 0.05) + atenuación radial suave en los extremos del lienzo
+                float edgeDistX = Mathf.Min(x, side - 1 - x) / 36f;
+                float edgeDistY = Mathf.Min(y, side - 1 - y) / 36f;
+                float borderFade = Mathf.Clamp01(Mathf.Min(edgeDistX, edgeDistY));
+
+                if (maxCh <= 0.05f || borderFade <= 0.001f)
+                {
+                    cleanTex.SetPixel(x, y, Color.clear);
+                }
+                else
+                {
+                    // Curva de extracción suave: desentinta el negro preservando cristal esmerilado y brillo neón
+                    float normalized = Mathf.Clamp01((maxCh - 0.05f) / 0.95f);
+                    float alpha = Mathf.Clamp01(Mathf.Pow(normalized, 0.78f) * 1.18f) * borderFade;
+                    float invA = 1f / Mathf.Max(alpha, 0.10f);
+                    Color outCol = new Color(
+                        Mathf.Clamp01(c.r * invA),
+                        Mathf.Clamp01(c.g * invA),
+                        Mathf.Clamp01(c.b * invA),
+                        alpha
+                    );
+                    cleanTex.SetPixel(x, y, outCol);
+                }
+            }
+        }
+
+        cleanTex.Apply();
+        string outPath = Path.Combine(UI_SPRITE_DIR, "Logo_Brand_Transparent.png");
+        File.WriteAllBytes(outPath, cleanTex.EncodeToPNG());
+        Object.DestroyImmediate(cleanTex);
+
+        if (importer != null)
+        {
+            importer.isReadable = prevReadable;
+            importer.SaveAndReimport();
+        }
+
+        AssetDatabase.ImportAsset(outPath, ImportAssetOptions.ForceUpdate);
+        ConfigureHighResSpriteImporter(outPath);
+        Debug.Log("[FutureUI] Emblema 3D de Agencia RA KANBAN extraído con canal alfa cristalino.");
+    }
+
+    /// <summary>
+    /// Genera el set completo de íconos de aplicación de agencia:
+    /// 1) AppIcon_Legacy_1024.png (Full-bleed cuadrado maestro)
+    /// 2) AppIcon_Adaptive_Bg.png (1024x1024 fondo abisal espacial con retícula técnica)
+    /// 3) AppIcon_Adaptive_Fg.png (1024x1024 emblema transparente escalado a la zona segura del 62% de Android Adaptive Icon)
+    /// 4) Splash_Background_Portrait.png (1080x1920 fondo arquitectónico espacial para Splash Screen)
+    /// </summary>
+    public static void GenerateAgencyAdaptiveIconLayers()
+    {
+        if (!Directory.Exists("Assets/Images/Brand"))
+            Directory.CreateDirectory("Assets/Images/Brand");
+
+        // 1. Convertir Master Full-Bleed Icon a PNG sin compresión
+        string masterJpg = "Assets/Images/Brand/RA_Kanban_AppIcon_Master.jpg";
+        string legacyPng = "Assets/Images/Brand/AppIcon_Master_1024.png";
+        if (File.Exists(masterJpg))
+        {
+            AssetDatabase.ImportAsset(masterJpg, ImportAssetOptions.ForceUpdate);
+            var mImp = AssetImporter.GetAtPath(masterJpg) as TextureImporter;
+            if (mImp != null)
+            {
+                mImp.isReadable = true;
+                mImp.textureCompression = TextureImporterCompression.Uncompressed;
+                mImp.npotScale = TextureImporterNPOTScale.None;
+                mImp.maxTextureSize = 2048;
+                mImp.SaveAndReimport();
+            }
+            Texture2D masterTex = AssetDatabase.LoadAssetAtPath<Texture2D>(masterJpg);
+            if (masterTex != null)
+            {
+                File.WriteAllBytes(legacyPng, masterTex.EncodeToPNG());
+                AssetDatabase.ImportAsset(legacyPng, ImportAssetOptions.ForceUpdate);
+                ConfigureIconTextureImporter(legacyPng, false);
+            }
+        }
+
+        // 2. Generar Fondo Adaptativo Procedural 1024x1024 (Obsidian Deep Space + Micro-Grid + Cyan Core Glow)
+        int iconSize = 1024;
+        Texture2D bgTex = new Texture2D(iconSize, iconSize, TextureFormat.RGBA32, false);
+        Color edgeCol = new Color(0.012f, 0.024f, 0.055f, 1f); // #03060E
+        Color coreCol = new Color(0.035f, 0.082f, 0.165f, 1f); // #09152A
+        Color gridCol = new Color(0.00f, 0.78f, 1.00f, 0.055f);
+        Vector2 center = new Vector2(iconSize * 0.5f, iconSize * 0.5f);
+        float maxRadius = iconSize * 0.65f;
+
+        for (int y = 0; y < iconSize; y++)
+        {
+            bool isGridY = (y % 64 == 0);
+            for (int x = 0; x < iconSize; x++)
+            {
+                float dist = Vector2.Distance(new Vector2(x, y), center);
+                float t = Mathf.Clamp01(1f - dist / maxRadius);
+                Color c = Color.Lerp(edgeCol, coreCol, Mathf.SmoothStep(0f, 1f, t));
+
+                // Halo energético central sutil
+                float glow = Mathf.Pow(t, 3.0f) * 0.14f;
+                c += new Color(0f, 0.65f, 0.95f, 0f) * glow;
+
+                // Micro-retícula arquitectónica con atenuación radial en los bordes
+                if ((x % 64 == 0) || isGridY)
+                {
+                    float gridFade = Mathf.Clamp01(1.1f - dist / (iconSize * 0.48f));
+                    c = Color.Lerp(c, gridCol, gridCol.a * gridFade);
+                }
+
+                c.a = 1f;
+                bgTex.SetPixel(x, y, c);
+            }
+        }
+        bgTex.Apply();
+        string adaptiveBgPath = "Assets/Images/Brand/AppIcon_Adaptive_Bg.png";
+        File.WriteAllBytes(adaptiveBgPath, bgTex.EncodeToPNG());
+        Object.DestroyImmediate(bgTex);
+        AssetDatabase.ImportAsset(adaptiveBgPath, ImportAssetOptions.ForceUpdate);
+        ConfigureIconTextureImporter(adaptiveBgPath, false);
+
+        // 3. Generar Primer Plano Adaptativo 1024x1024 (Emblema centrado al 61% para respetar máscara circular/squircle de Android 13+)
+        string emblemPath = Path.Combine(UI_SPRITE_DIR, "Logo_Brand_Transparent.png");
+        var eImp = AssetImporter.GetAtPath(emblemPath) as TextureImporter;
+        if (eImp != null && !eImp.isReadable)
+        {
+            eImp.isReadable = true;
+            eImp.SaveAndReimport();
+        }
+        Texture2D emblemTex = AssetDatabase.LoadAssetAtPath<Texture2D>(emblemPath);
+        if (emblemTex != null)
+        {
+            Texture2D fgTex = new Texture2D(iconSize, iconSize, TextureFormat.RGBA32, false);
+            Color[] clearPixels = new Color[iconSize * iconSize];
+            fgTex.SetPixels(clearPixels);
+
+            int targetDim = Mathf.RoundToInt(iconSize * 0.61f); // 624px dentro de 1024px (100% libre de recortes en cualquier OEM)
+            int offset = (iconSize - targetDim) / 2;
+
+            for (int y = 0; y < targetDim; y++)
+            {
+                float v = (y + 0.5f) / targetDim;
+                for (int x = 0; x < targetDim; x++)
+                {
+                    float u = (x + 0.5f) / targetDim;
+                    Color sampled = emblemTex.GetPixelBilinear(u, v);
+                    if (sampled.a > 0.005f)
+                    {
+                        fgTex.SetPixel(offset + x, offset + y, sampled);
+                    }
+                }
+            }
+
+            fgTex.Apply();
+            string adaptiveFgPath = "Assets/Images/Brand/AppIcon_Adaptive_Fg.png";
+            File.WriteAllBytes(adaptiveFgPath, fgTex.EncodeToPNG());
+            Object.DestroyImmediate(fgTex);
+            AssetDatabase.ImportAsset(adaptiveFgPath, ImportAssetOptions.ForceUpdate);
+            ConfigureIconTextureImporter(adaptiveFgPath, true);
+        }
+
+        // 4. Generar Fondo Vertical Arquitectónico para Splash Screen (1080x1920)
+        int spW = 540, spH = 960; // Resolución óptima y ligera con interpolación suave
+        Texture2D spBg = new Texture2D(spW, spH, TextureFormat.RGBA32, false);
+        Vector2 spCenter = new Vector2(spW * 0.5f, spH * 0.52f);
+        float spMaxR = spW * 0.95f;
+        for (int y = 0; y < spH; y++)
+        {
+            bool gY = (y % 48 == 0);
+            for (int x = 0; x < spW; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), spCenter);
+                float t = Mathf.Clamp01(1f - d / spMaxR);
+                Color col = Color.Lerp(new Color(0.012f, 0.022f, 0.050f, 1f), new Color(0.032f, 0.075f, 0.155f, 1f), Mathf.SmoothStep(0f, 1f, t));
+                col += new Color(0f, 0.72f, 1f, 0f) * (Mathf.Pow(t, 3.2f) * 0.13f);
+                if ((x % 48 == 0) || gY)
+                {
+                    float gf = Mathf.Clamp01(1f - d / (spW * 0.75f));
+                    col = Color.Lerp(col, new Color(0f, 0.85f, 1f, 1f), 0.038f * gf);
+                }
+                col.a = 1f;
+                spBg.SetPixel(x, y, col);
+            }
+        }
+        spBg.Apply();
+        string splashBgPath = Path.Combine(UI_SPRITE_DIR, "Splash_Background_Portrait.png");
+        File.WriteAllBytes(splashBgPath, spBg.EncodeToPNG());
+        Object.DestroyImmediate(spBg);
+        AssetDatabase.ImportAsset(splashBgPath, ImportAssetOptions.ForceUpdate);
+        ConfigureHighResSpriteImporter(splashBgPath);
+    }
+
+    private static void ConfigureHighResSpriteImporter(string assetPath)
+    {
+        TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+        if (importer != null)
+        {
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.spriteBorder = Vector4.zero;
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = true;
+            importer.filterMode = FilterMode.Trilinear;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            importer.maxTextureSize = 2048;
+            importer.SaveAndReimport();
+        }
+    }
+
+    private static void ConfigureIconTextureImporter(string assetPath, bool hasAlpha)
+    {
+        TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+        if (importer != null)
+        {
+            importer.textureType = TextureImporterType.Default;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.alphaSource = hasAlpha ? TextureImporterAlphaSource.FromInput : TextureImporterAlphaSource.None;
+            importer.alphaIsTransparency = hasAlpha;
+            importer.mipmapEnabled = false;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.maxTextureSize = 2048;
+            importer.isReadable = true;
+            importer.SaveAndReimport();
+        }
+    }
+
     public static void CreateSplashBrandHero()
     {
         string emblemPath = Path.Combine(UI_SPRITE_DIR, "Logo_Brand_Transparent.png");
@@ -609,36 +922,33 @@ public static class FutureUIThemeEngine
             }
         }
 
-        // 2. Escalar y centrar el emblema dentro del lienzo
-        float targetWidth = 640f;
+        // 2. Escalar y centrar el emblema dentro del lienzo con interpolación bilineal de alta precisión
+        float targetWidth = 700f;
         float scale = targetWidth / emblem.width;
         int dw = Mathf.RoundToInt(emblem.width * scale);
         int dh = Mathf.RoundToInt(emblem.height * scale);
 
         int startX = (canvasW - dw) / 2;
-        int startY = (canvasH - dh) / 2 + 30;
+        int startY = (canvasH - dh) / 2 + 12;
 
         for (int y = 0; y < dh; y++)
         {
-            float v = (float)y / dh;
-            int sy = Mathf.Clamp(Mathf.RoundToInt(v * emblem.height), 0, emblem.height - 1);
-
+            float v = (y + 0.5f) / dh;
             for (int x = 0; x < dw; x++)
             {
-                float u = (float)x / dw;
-                int sx = Mathf.Clamp(Mathf.RoundToInt(u * emblem.width), 0, emblem.width - 1);
-
-                Color ec = emblem.GetPixel(sx, sy);
-                if (ec.a > 0.01f)
+                float u = (x + 0.5f) / dw;
+                Color ec = emblem.GetPixelBilinear(u, v);
+                if (ec.a > 0.005f)
                 {
                     int px = startX + x;
                     int py = startY + y;
                     if (px >= 0 && px < canvasW && py >= 0 && py < canvasH)
                     {
                         Color dst = splash.GetPixel(px, py);
-                        Color blended = Color.Lerp(dst, ec, ec.a);
-                        blended.a = Mathf.Clamp01(dst.a + ec.a);
-                        splash.SetPixel(px, py, blended);
+                        float outA = ec.a + dst.a * (1f - ec.a);
+                        Color outRGB = (ec * ec.a + dst * dst.a * (1f - ec.a)) / Mathf.Max(outA, 0.0001f);
+                        outRGB.a = Mathf.Clamp01(outA);
+                        splash.SetPixel(px, py, outRGB);
                     }
                 }
             }
@@ -656,37 +966,90 @@ public static class FutureUIThemeEngine
         }
 
         AssetDatabase.ImportAsset(splashPath, ImportAssetOptions.ForceUpdate);
-        ConfigureSpriteImporter(splashPath, Vector4.zero);
-        Debug.Log("[FutureUI] Splash_Brand_Hero.png generado con éxito.");
+        ConfigureHighResSpriteImporter(splashPath);
+        Debug.Log("[FutureUI] Splash_Brand_Hero.png de Agencia generado con éxito.");
     }
 
-    [MenuItem("Tools/RA Kanban/Configurar Splash Screen Elegante 2027")]
+    [MenuItem("Tools/RA Kanban/Configurar Identidad de Marca Agencia (Iconos + Splash + UI)")]
     public static void ConfigureBrandSplashScreen()
     {
         ExtractTransparentLogo();
         CreateSplashBrandHero();
+        ConfigureAppIconsForAllPlatforms();
 
         Sprite splashHero = AssetDatabase.LoadAssetAtPath<Sprite>(Path.Combine(UI_SPRITE_DIR, "Splash_Brand_Hero.png"));
         if (splashHero == null)
             splashHero = AssetDatabase.LoadAssetAtPath<Sprite>(Path.Combine(UI_SPRITE_DIR, "Logo_Brand_Transparent.png"));
 
+        Sprite splashBgPortrait = AssetDatabase.LoadAssetAtPath<Sprite>(Path.Combine(UI_SPRITE_DIR, "Splash_Background_Portrait.png"));
+
+        PlayerSettings.productName = "RA KANBAN";
+        PlayerSettings.companyName = "RA Spatial Systems";
+
         PlayerSettings.SplashScreen.show = true;
-        PlayerSettings.SplashScreen.backgroundColor = ColorBgVoid; // #040812 Deep Space
-        PlayerSettings.SplashScreen.animationMode = PlayerSettings.SplashScreen.AnimationMode.Dolly;
-        PlayerSettings.SplashScreen.drawMode = PlayerSettings.SplashScreen.DrawMode.AllSequential;
-        PlayerSettings.SplashScreen.overlayOpacity = 1f;
+        PlayerSettings.SplashScreen.backgroundColor = new Color(0.015f, 0.027f, 0.059f, 1f); // #04070F Deep Obsidian
+        PlayerSettings.SplashScreen.backgroundPortrait = splashBgPortrait;
+        PlayerSettings.SplashScreen.background = splashBgPortrait;
+        PlayerSettings.SplashScreen.blurBackgroundImage = false;
+        PlayerSettings.SplashScreen.animationMode = PlayerSettings.SplashScreen.AnimationMode.Custom;
+        PlayerSettings.SplashScreen.animationLogoZoom = 1.08f;
+        PlayerSettings.SplashScreen.animationBackgroundZoom = 1.03f;
+        PlayerSettings.SplashScreen.drawMode = PlayerSettings.SplashScreen.DrawMode.UnityLogoBelow;
+        PlayerSettings.SplashScreen.overlayOpacity = 0f;
         PlayerSettings.SplashScreen.unityLogoStyle = PlayerSettings.SplashScreen.UnityLogoStyle.LightOnDark;
 
         if (splashHero != null)
         {
-            var logo = PlayerSettings.SplashScreenLogo.Create(2.5f, splashHero);
+            var logo = PlayerSettings.SplashScreenLogo.Create(2.6f, splashHero);
             PlayerSettings.SplashScreen.logos = new PlayerSettings.SplashScreenLogo[] { logo };
-            Debug.Log("[FutureUI] PlayerSettings.SplashScreen actualizado con logo de marca heroico.");
+            Debug.Log("[FutureUI] PlayerSettings.SplashScreen actualizado con identidad heroica de Agencia.");
         }
 
         BuildFuturisticLoginScene();
+        ApplyThemeToMainMenu();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
+    }
+
+    public static void ConfigureAppIconsForAllPlatforms()
+    {
+        Texture2D masterIcon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Images/Brand/AppIcon_Master_1024.png");
+        Texture2D adaptiveBg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Images/Brand/AppIcon_Adaptive_Bg.png");
+        Texture2D adaptiveFg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Images/Brand/AppIcon_Adaptive_Fg.png");
+
+        if (masterIcon == null) return;
+
+        // 1. Ícono predeterminado global (Default Icon para Standalone, Editor, notificaciones y fallback)
+        var unknownTarget = UnityEditor.Build.NamedBuildTarget.Unknown;
+        int[] defaultSizes = PlayerSettings.GetIconSizes(unknownTarget, IconKind.Any);
+        if (defaultSizes != null && defaultSizes.Length > 0)
+        {
+            Texture2D[] defIcons = new Texture2D[defaultSizes.Length];
+            for (int i = 0; i < defIcons.Length; i++) defIcons[i] = masterIcon;
+            PlayerSettings.SetIcons(unknownTarget, defIcons, IconKind.Any);
+        }
+
+        // 2. Íconos para Android (Adaptive Icons con 2 capas limpias: adaptiveBg + adaptiveFg sin duplicar emblema)
+        var androidTarget = UnityEditor.Build.NamedBuildTarget.Android;
+        PlatformIconKind[] supportedKinds = PlayerSettings.GetSupportedIconKinds(androidTarget);
+        foreach (var kind in supportedKinds)
+        {
+            PlatformIcon[] platformIcons = PlayerSettings.GetPlatformIcons(androidTarget, kind);
+            foreach (var pIcon in platformIcons)
+            {
+                if (pIcon.maxLayerCount >= 2 && adaptiveBg != null && adaptiveFg != null)
+                {
+                    pIcon.SetTextures(new Texture2D[] { adaptiveBg, adaptiveFg });
+                }
+                else
+                {
+                    pIcon.SetTexture(masterIcon, 0);
+                }
+            }
+            PlayerSettings.SetPlatformIcons(androidTarget, kind, platformIcons);
+        }
+
+        Debug.Log("[FutureUI] Íconos de la App (Default + Android Adaptive 2-Layer) configurados al 100%.");
     }
 
     #endregion
@@ -792,10 +1155,10 @@ public static class FutureUIThemeEngine
         hRt.anchorMin = new Vector2(0.5f, 1f);
         hRt.anchorMax = new Vector2(0.5f, 1f);
         hRt.pivot = new Vector2(0.5f, 1f);
-        hRt.anchoredPosition = new Vector2(0f, -65f);
-        hRt.sizeDelta = new Vector2(960f, 340f);
+        hRt.anchoredPosition = new Vector2(0f, -45f);
+        hRt.sizeDelta = new Vector2(960f, 365f);
 
-        // Logo (Emblema Geométrico Puro)
+        // Logo (Emblema 3D Espacial de Agencia)
         if (logoSprite != null)
         {
             GameObject logoGo = CreateUIObject("Logo", headerGo.transform);
@@ -804,7 +1167,7 @@ public static class FutureUIThemeEngine
             lRt.anchorMax = new Vector2(0.5f, 1f);
             lRt.pivot = new Vector2(0.5f, 1f);
             lRt.anchoredPosition = new Vector2(0f, 0f);
-            lRt.sizeDelta = new Vector2(210f, 210f);
+            lRt.sizeDelta = new Vector2(240f, 240f);
             Image lImg = logoGo.AddComponent<Image>();
             lImg.sprite = logoSprite;
             lImg.preserveAspect = true;
@@ -817,8 +1180,8 @@ public static class FutureUIThemeEngine
         tRt.anchorMin = new Vector2(0.5f, 1f);
         tRt.anchorMax = new Vector2(0.5f, 1f);
         tRt.pivot = new Vector2(0.5f, 1f);
-        tRt.anchoredPosition = new Vector2(0f, -225f);
-        tRt.sizeDelta = new Vector2(960f, 100f);
+        tRt.anchoredPosition = new Vector2(0f, -245f);
+        tRt.sizeDelta = new Vector2(960f, 105f);
         TextMeshProUGUI titleTmp = titleGo.AddComponent<TextMeshProUGUI>();
         titleTmp.text = "<b><color=#00F2FE>RA</color> // <color=#FFFFFF>KANBAN</color></b>\n<size=42%><color=#64748B>SPATIAL AR // CYBERNETIC TERMINAL 2027</color></size>";
         titleTmp.fontSize = 52;
@@ -862,6 +1225,7 @@ public static class FutureUIThemeEngine
         Image tabLImg = tabLoginGo.AddComponent<Image>();
         tabLImg.sprite = btnCyan;
         tabLImg.type = Image.Type.Sliced;
+        tabLImg.color = new Color(0.08f, 0.18f, 0.28f, 0.95f);
         Button tabLBtn = tabLoginGo.AddComponent<Button>();
 
         GameObject tabLTxtGo = CreateUIObject("Text", tabLoginGo.transform);
@@ -880,6 +1244,7 @@ public static class FutureUIThemeEngine
         Image tabRImg = tabRegGo.AddComponent<Image>();
         tabRImg.sprite = btnGlass;
         tabRImg.type = Image.Type.Sliced;
+        tabRImg.color = new Color(0.05f, 0.08f, 0.13f, 0.60f);
         Button tabRBtn = tabRegGo.AddComponent<Button>();
 
         GameObject tabRTxtGo = CreateUIObject("Text", tabRegGo.transform);
@@ -1281,7 +1646,28 @@ public static class FutureUIThemeEngine
             }
         }
 
-        // 5. Configurar Título Principal (Más grande y posicionado de forma armónica)
+        // 5. Configurar Emblema Superior de Marca + Título Principal en MainMenu
+        GameObject fondoObj = GameObject.Find("Canvas/Fondo");
+        Sprite brandLogo = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Images/UI/Logo_Brand_Transparent.png");
+        if (fondoObj != null && brandLogo != null)
+        {
+            Transform existingLogo = fondoObj.transform.Find("Logo_Brand_Main");
+            GameObject logoMainGo = existingLogo != null ? existingLogo.gameObject : CreateUIObject("Logo_Brand_Main", fondoObj.transform);
+            RectTransform lmRt = logoMainGo.GetComponent<RectTransform>();
+            lmRt.anchorMin = new Vector2(0.5f, 1f);
+            lmRt.anchorMax = new Vector2(0.5f, 1f);
+            lmRt.pivot = new Vector2(0.5f, 1f);
+            lmRt.anchoredPosition = new Vector2(0f, -65f);
+            lmRt.sizeDelta = new Vector2(185f, 185f);
+
+            Image lmImg = logoMainGo.GetComponent<Image>();
+            if (lmImg == null) lmImg = logoMainGo.AddComponent<Image>();
+            lmImg.sprite = brandLogo;
+            lmImg.preserveAspect = true;
+            lmImg.color = Color.white;
+            lmImg.raycastTarget = false;
+        }
+
         GameObject tituloAppGo = GameObject.Find("Canvas/Fondo/Titulo_App");
         if (tituloAppGo != null)
         {
@@ -1289,15 +1675,15 @@ public static class FutureUIThemeEngine
             tRt.anchorMin = new Vector2(0.5f, 1f);
             tRt.anchorMax = new Vector2(0.5f, 1f);
             tRt.pivot = new Vector2(0.5f, 1f);
-            tRt.anchoredPosition = new Vector2(0f, -210f);
-            tRt.sizeDelta = new Vector2(960f, 150f);
+            tRt.anchoredPosition = new Vector2(0f, -260f);
+            tRt.sizeDelta = new Vector2(960f, 140f);
 
             TextMeshProUGUI tmp = tituloAppGo.GetComponent<TextMeshProUGUI>();
             if (tmp != null)
             {
                 tmp.text = "<b><color=#00F2FE>RA</color> // <color=#FFFFFF>KANBAN</color></b>\n<size=38%><color=#64748B>SPATIAL WORKSPACE OS 2027</color></size>";
                 tmp.alignment = TextAlignmentOptions.Center;
-                tmp.fontSize = 78;
+                tmp.fontSize = 72;
             }
         }
 
@@ -1309,13 +1695,13 @@ public static class FutureUIThemeEngine
             uRt.anchorMin = new Vector2(0.5f, 1f);
             uRt.anchorMax = new Vector2(0.5f, 1f);
             uRt.pivot = new Vector2(0.5f, 1f);
-            uRt.anchoredPosition = new Vector2(0f, -390f);
+            uRt.anchoredPosition = new Vector2(0f, -415f);
             uRt.sizeDelta = new Vector2(960f, 65f);
 
             TextMeshProUGUI uTmp = userGo.GetComponent<TextMeshProUGUI>();
             if (uTmp != null)
             {
-                uTmp.fontSize = 34;
+                uTmp.fontSize = 32;
                 uTmp.alignment = TextAlignmentOptions.Center;
                 uTmp.color = ColorTextWhite;
             }
@@ -1330,7 +1716,7 @@ public static class FutureUIThemeEngine
             bnRt.anchorMin = new Vector2(0.5f, 1f);
             bnRt.anchorMax = new Vector2(0.5f, 1f);
             bnRt.pivot = new Vector2(0.5f, 1f);
-            bnRt.anchoredPosition = new Vector2(0f, -490f);
+            bnRt.anchoredPosition = new Vector2(0f, -505f);
             bnRt.sizeDelta = new Vector2(880f, 130f);
 
             btnNuevo = btnNuevoGo.GetComponent<Button>();
@@ -1388,7 +1774,7 @@ public static class FutureUIThemeEngine
             sRt.anchorMax = new Vector2(0.5f, 1f);
             sRt.pivot = new Vector2(0.5f, 0.5f);
             sRt.offsetMin = new Vector2(-460f, 60f);
-            sRt.offsetMax = new Vector2(460f, -660f);
+            sRt.offsetMax = new Vector2(460f, -670f);
 
             Image scrollImg = scrollGo.GetComponent<Image>();
             if (scrollImg != null && frameGlassDark != null)
@@ -1398,7 +1784,27 @@ public static class FutureUIThemeEngine
                 scrollImg.color = new Color(0.07f, 0.10f, 0.16f, 0.70f);
             }
 
-            // Ajustar espaciado interno del Content
+            // Ajustar espaciado interno del Content y ocultar barras legacy de ScrollRect (táctil directo en móvil)
+            ScrollRect sr = scrollGo.GetComponent<ScrollRect>();
+            if (sr != null)
+            {
+                sr.horizontal = false;
+                if (sr.horizontalScrollbar != null)
+                {
+                    sr.horizontalScrollbar.gameObject.SetActive(false);
+                    sr.horizontalScrollbar = null;
+                }
+                if (sr.verticalScrollbar != null)
+                {
+                    sr.verticalScrollbar.gameObject.SetActive(false);
+                    sr.verticalScrollbar = null;
+                }
+            }
+            foreach (var sb in scrollGo.GetComponentsInChildren<Scrollbar>(true))
+            {
+                sb.gameObject.SetActive(false);
+            }
+
             Transform contentT = scrollGo.transform.Find("Viewport/Content");
             if (contentT != null)
             {
